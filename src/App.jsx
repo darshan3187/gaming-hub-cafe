@@ -83,13 +83,61 @@ const SocialIcon = ({ href, label, children }) => (
 const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('home');
+  const [scrollProgress, setScrollProgress] = useState(0);
 
   useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
+    if (isMobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isMobileMenuOpen]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      setIsScrolled(currentScrollY > 20);
+      
+      // Calculate scroll progress with safety check for division by zero
+      const winScroll = document.documentElement.scrollTop || document.body.scrollTop;
+      const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      const scrolled = height > 0 ? (winScroll / height) * 100 : 0;
+      setScrollProgress(scrolled);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll(); // Initialize on mount
     
+    // Scroll Spy Logic
+    const sections = ['home', 'about', 'services', 'location', 'gallery'];
+    const observerOptions = {
+      root: null,
+      rootMargin: '-20% 0px -70% 0px',
+      threshold: 0
+    };
+
+    const observerCallback = (entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting && entry.target.id) {
+          setActiveSection(entry.target.id);
+        }
+      });
+    };
+
+    const observer = new IntersectionObserver(observerCallback, observerOptions);
+    
+    // Observe all sections
+    sections.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+
     // Reveal on scroll logic
-    const observer = new IntersectionObserver((entries) => {
+    const revealObserver = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
           entry.target.classList.add('active');
@@ -97,16 +145,18 @@ const Navbar = () => {
       });
     }, { threshold: 0.1 });
 
-    document.querySelectorAll('.reveal-on-scroll').forEach(el => observer.observe(el));
+    const revealElements = document.querySelectorAll('.reveal-on-scroll');
+    revealElements.forEach(el => revealObserver.observe(el));
 
     return () => {
       window.removeEventListener('scroll', handleScroll);
       observer.disconnect();
+      revealObserver.disconnect();
     };
   }, []);
 
   const navLinks = [
-    { name: 'Home', href: '#' },
+    { name: 'Home', href: '#home' },
     { name: 'About', href: '#about' },
     { name: 'Services', href: '#services' },
     { name: 'Location', href: '#location' },
@@ -115,70 +165,147 @@ const Navbar = () => {
 
   return (
     <nav 
-      className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'glass py-3' : 'bg-transparent py-8'}`}
+      className={`fixed top-0 left-0 w-full transition-all duration-500 ease-out ${
+        isMobileMenuOpen ? 'h-screen z-[1000] bg-dark' : 'h-auto z-[100] '
+      } ${
+        isScrolled && !isMobileMenuOpen
+          ? 'bg-dark/95 backdrop-blur-xl py-4 border-b border-white/5 shadow-2xl shadow-primary/5' 
+          : isMobileMenuOpen ? 'py-4' : 'bg-transparent py-10'
+      }`}
       role="navigation"
       aria-label="Main Navigation"
     >
-      <div className="max-w-[1280px] mx-auto px-[var(--spacing-container)] flex justify-between items-center">
-        <a href="#" className="flex items-center gap-2 group focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-4 rounded-lg px-2 py-1">
-          <Gamepad2 className="text-primary w-8 h-8 group-hover:scale-110 transition-transform duration-300" aria-hidden="true" />
-          <span className="font-orbitron font-bold text-xl tracking-wider text-white">GAMING HUB <span className="text-primary">&</span> CAFE</span>
+      {/* Scroll Progress Bar */}
+      <div 
+        className="absolute bottom-0 left-0 h-[2px] bg-gradient-to-r from-primary via-secondary to-accent transition-all duration-150 ease-out z-[1010]"
+        style={{ width: `${scrollProgress}%` }}
+      />
+
+      {/* Nav Header Content */}
+      <div className="relative z-[1020] max-w-[1440px] mx-auto px-[var(--spacing-container)] flex justify-between items-center">
+        {/* Logo */}
+        <a 
+          href="#home" 
+          className="flex items-center gap-3 group focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-4 rounded-lg px-2 py-1"
+          onClick={() => {
+            setActiveSection('home');
+            setIsMobileMenuOpen(false);
+          }}
+        >
+          <div className="relative">
+            <Gamepad2 className="text-primary w-9 h-9 group-hover:rotate-[15deg] transition-transform duration-500" aria-hidden="true" />
+            <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full scale-0 group-hover:scale-150 transition-transform duration-500" />
+          </div>
+          <span className="font-orbitron font-black text-xl md:text-2xl tracking-tighter text-white flex flex-col leading-none">
+            <span className="text-primary">GAMING HUB</span>
+            <span className="text-[10px] tracking-[0.6em] text-white/50 -mt-1">AND CAFE</span>
+          </span>
         </a>
 
         {/* Desktop Nav */}
-        <div className="hidden lg:flex items-center gap-4">
-          {navLinks.map((link) => (
-            <a 
-              key={link.name} 
-              href={link.href} 
-              className="text-sm font-semibold text-gray-300 hover:text-primary transition-colors tracking-widest focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-4 rounded-lg px-4 py-3 min-h-[44px] flex items-center"
-            >
-              {link.name.toUpperCase()}
-            </a>
-          ))}
-          <button 
-            className="bg-primary hover:bg-primary/90 text-dark px-8 py-3 rounded-full font-bold text-sm transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-primary/20 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 min-h-[44px]"
-            aria-label="Visit Us"
+        <div className="hidden lg:flex items-center gap-2">
+          <div className="flex items-center bg-white/5 backdrop-blur-md rounded-full px-2 py-1 border border-white/10 mr-6">
+            {navLinks.map((link) => {
+              const sectionId = link.href.replace('#', '') || 'home';
+              const isActive = activeSection === sectionId;
+              
+              return (
+                <a 
+                  key={link.name} 
+                  href={link.href} 
+                  className={`relative text-xs font-bold tracking-widest px-6 py-3 transition-all duration-300 rounded-full flex items-center min-h-[44px] ${
+                    isActive ? 'text-primary' : 'text-gray-400 hover:text-white'
+                  }`}
+                  onClick={() => setActiveSection(sectionId)}
+                >
+                  {isActive && (
+                    <span className="absolute inset-0 bg-primary/10 rounded-full border border-primary/20" />
+                  )}
+                  <span className="relative">{link.name.toUpperCase()}</span>
+                </a>
+              );
+            })}
+          </div>
+          
+          <a 
+            href="#location"
+            className="group relative px-8 py-3.5 rounded-full font-black text-xs tracking-widest transition-all overflow-hidden bg-white text-dark hover:text-white"
           >
-            VISIT US
-          </button>
+            <span className="relative z-10">VISIT US</span>
+            <div className="absolute inset-0 bg-primary translate-y-full group-hover:translate-y-0 transition-transform duration-500" />
+          </a>
         </div>
 
         {/* Mobile Toggle */}
         <button 
-          className="lg:hidden text-white p-3 hover:bg-white/5 rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-primary min-h-[44px] min-w-[44px] flex items-center justify-center" 
+          className={`lg:hidden p-3 rounded-2xl transition-all duration-300 border ${
+            isMobileMenuOpen ? 'bg-primary text-dark border-primary' : 'bg-white/5 text-white border-white/10 hover:bg-white/10'
+          } min-h-[44px] min-w-[44px] flex items-center justify-center`} 
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           aria-expanded={isMobileMenuOpen}
           aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
         >
-          {isMobileMenuOpen ? <X size={28} /> : <Menu size={28} />}
+          {isMobileMenuOpen ? <X size={24} strokeWidth={3} /> : <Menu size={24} strokeWidth={3} />}
         </button>
       </div>
 
-      {/* Mobile Menu */}
-      <div className={`lg:hidden fixed inset-0 top-[88px] w-full glass transition-all duration-500 ease-in-out overflow-hidden z-40 ${isMobileMenuOpen ? 'max-h-screen border-b border-white/10 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'}`}>
-        <div className="p-[var(--spacing-container)] flex flex-col gap-4 overflow-y-auto max-h-[calc(100vh-88px)]">
-          {navLinks.map((link) => (
-            <a 
-              key={link.name} 
-              href={link.href} 
-              className="text-2xl font-semibold py-4 border-b border-white/5 last:border-0 hover:text-primary transition-colors focus-visible:text-primary outline-none min-h-[44px] flex items-center"
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
-              {link.name}
-            </a>
-          ))}
-          <button className="w-full bg-primary text-dark py-4 rounded-2xl font-bold mt-6 shadow-xl shadow-primary/20 hover:bg-primary/90 transition-all min-h-[44px]">
+      {/* Mobile Menu Overlay */}
+      <div 
+        className={`lg:hidden fixed inset-0 z-[1005] bg-dark transition-all duration-500 ease-in-out overflow-y-auto ${
+          isMobileMenuOpen ? 'opacity-100 visible' : 'opacity-0 invisible'
+        }`}
+      >
+        <div className="min-h-full flex flex-col justify-center items-center p-8 py-24 gap-8">
+          {navLinks.map((link, index) => {
+            const sectionId = link.href.replace('#', '') || 'home';
+            const isActive = activeSection === sectionId;
+            
+            return (
+              <a 
+                key={link.name} 
+                href={link.href} 
+                className={`text-4xl font-black tracking-tighter transition-all duration-500 transform ${
+                  isMobileMenuOpen ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'
+                } ${isActive ? 'text-primary scale-110' : 'text-white/40 hover:text-white hover:scale-105'}`}
+                style={{ transitionDelay: `${index * 100}ms` }}
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setActiveSection(sectionId);
+                }}
+              >
+                {link.name.toUpperCase()}
+              </a>
+            );
+          })}
+          
+          <a 
+            href="#location"
+            className={`w-full max-w-xs bg-primary text-dark py-5 rounded-2xl font-black text-center text-lg shadow-2xl shadow-primary/20 transition-all duration-500 transform ${
+              isMobileMenuOpen ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'
+            }`}
+            style={{ transitionDelay: `${navLinks.length * 100}ms` }}
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
             VISIT US
-          </button>
+          </a>
+        </div>
+        
+        {/* Mobile Menu Socials */}
+        <div className={`p-8 border-t border-white/5 flex justify-center gap-6 transition-all duration-500 delay-500 ${
+          isMobileMenuOpen ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'
+        }`}>
+          <a href="#" className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-white/50 hover:text-primary"><Instagram className="w-5 h-5" /></a>
+          <a href="#" className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-white/50 hover:text-primary"><Twitter className="w-5 h-5" /></a>
+          <a href="#" className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-white/50 hover:text-primary"><Facebook className="w-5 h-5" /></a>
         </div>
       </div>
     </nav>
   );
 };
 
+
 const Hero = () => (
-  <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-black">
+  <section id="home" className="relative min-h-screen flex items-center justify-center overflow-hidden bg-black">
     <div className="absolute inset-0 z-0">
       <picture>
         <source srcSet="https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2000" type="image/webp" />
